@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Intellectual Lineage & Concept Network</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+
+  <style>
+    :root {
+      --navy: #1e293b;
+      --navy-dark: #0f172a;
+      --slate: #475569;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --accent: #2563eb;
+      --people: #e0a82e;
+      --texts: #d96b27;
+      --institutions: #2b6cb0;
+      --concepts: #2a9d8f;
+      --rel-lineage: #475569;
+      --rel-translation: #0284c7;
+      --rel-transmission: #0d9488;
+      --rel-critique: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--navy-dark);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid #334155;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .brand h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .source-badge {
+      font-size: 12px;
+      color: #cbd5e1;
+      text-align: right;
+      margin-right: 6px;
+    }
+
+    .source-badge strong {
+      color: #fff;
+      display: block;
+    }
+
+    .btn {
+      background: #334155;
+      color: #fff;
+      border: 1px solid #475569;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn:hover { background: #475569; }
+
+    .btn-light {
+      background: #fff;
+      color: var(--navy);
+      border: 1px solid var(--border);
+    }
+
+    .btn-light:hover { background: #f1f5f9; }
+
+    /* Sub-nav Tabs */
+    .tab-bar {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--slate);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--navy-dark);
+      border-bottom-color: var(--navy);
+      font-weight: 600;
+    }
+
+    .canvas-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--slate);
+    }
+
+    .canvas-controls label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      min-height: 0;
+    }
+
+    .main-stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+      background: #ffffff;
+    }
+
+    .view-panel {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .view-panel.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #graph-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #ffffff 0%, #f8fafc 100%);
+    }
+
+    #graph-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #graph-svg:active { cursor: grabbing; }
+
+    /* Floating Node Inspector Card */
+    .inspector-card {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      width: 310px;
+      max-height: calc(100% - 32px);
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+      display: none;
+      z-index: 20;
+    }
+
+    .inspector-card.visible { display: block; }
+
+    .inspector-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .inspector-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy-dark);
+    }
+
+    .inspector-close {
+      background: none;
+      border: none;
+      font-size: 18px;
+      line-height: 1;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .inspector-meta {
+      font-size: 12px;
+      color: var(--slate);
+      margin-bottom: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: var(--navy);
+    }
+
+    .inspector-desc {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #334155;
+      margin-bottom: 10px;
+    }
+
+    .inspector-links {
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      font-size: 12px;
+    }
+
+    .inspector-links h4 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .inspector-links ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .inspector-links li {
+      line-height: 1.35;
+      color: #334155;
+    }
+
+    /* Era Slider Footer */
+    .era-bar {
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      padding: 12px 22px 14px;
+      flex-shrink: 0;
+    }
+
+    .era-bar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+    }
+
+    .era-bar-top strong { color: var(--navy-dark); }
+    .era-count { color: var(--muted); font-size: 12px; }
+
+    #era-slider {
+      width: 100%;
+      accent-color: var(--navy);
+      cursor: pointer;
+    }
+
+    .era-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Right Sidebar */
+    aside {
+      border-left: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .sidebar-search {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+    }
+
+    .sidebar-search input {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .sidebar-search input:focus { border-color: var(--navy); }
+
+    .table-wrap {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    table.data-table thead th {
+      position: sticky;
+      top: 0;
+      background: #f1f5f9;
+      color: var(--navy);
+      text-align: left;
+      padding: 8px 10px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      z-index: 2;
+    }
+
+    table.data-table tbody td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #334155;
+      vertical-align: top;
+    }
+
+    table.data-table tbody tr { cursor: pointer; }
+    table.data-table tbody tr:hover { background: #f8fafc; }
+    table.data-table tbody tr.highlighted { background: #e0f2fe; }
+
+    .filters-box {
+      border-top: 1px solid var(--border);
+      padding: 12px 14px;
+      background: #f8fafc;
+      flex-shrink: 0;
+    }
+
+    .filters-box h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--slate);
+      margin-bottom: 10px;
+    }
+
+    .filters-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .filter-col h4 {
+      font-size: 11.5px;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+
+    .filter-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #334155;
+      margin-bottom: 5px;
+      cursor: pointer;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* Matrix, Timeline & Help Views */
+    .scroll-pane {
+      flex: 1;
+      overflow: auto;
+      padding: 20px;
+    }
+
+    .matrix-table {
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    .matrix-table th, .matrix-table td {
+      border: 1px solid #e2e8f0;
+      padding: 5px 6px;
+      text-align: center;
+    }
+
+    .matrix-table th.row-head {
+      text-align: right;
+      white-space: nowrap;
+      background: #f8fafc;
+      position: sticky;
+      left: 0;
+      z-index: 1;
+    }
+
+    .matrix-table th.col-head {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      white-space: nowrap;
+      background: #f8fafc;
+      max-height: 140px;
+    }
+
+    .matrix-cell-active {
+      color: #fff;
+      font-weight: 700;
+      border-radius: 2px;
+    }
+
+    .help-content {
+      max-width: 720px;
+      line-height: 1.6;
+      font-size: 14px;
+      color: #334155;
+    }
+
+    .help-content h2 {
+      font-size: 18px;
+      color: var(--navy-dark);
+      margin-bottom: 10px;
+    }
+
+    .help-content h3 {
+      font-size: 14px;
+      color: var(--navy);
+      margin: 18px 0 6px;
+    }
+
+    .help-content code {
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 12.5px;
+    }
+
+    .help-content ul {
+      padding-left: 20px;
+      margin-top: 6px;
+    }
+
+    /* Status Overlay */
+    #status-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.96);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 50;
+      gap: 12px;
+    }
+
+    #status-overlay.hidden { display: none; }
+
+    /* SVG Typography */
+    .node-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      fill: #0f172a;
+      pointer-events: none;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 3px;
+      stroke-linejoin: round;
+    }
+
+    .edge-label {
+      font-size: 9.5px;
+      font-style: italic;
+      fill: #64748b;
+      pointer-events: none;
+      paint-order: stroke;
+      stroke: #ffffff;
+      stroke-width: 2.5px;
+    }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 280px;
+      }
+      aside { border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">☉</div>
+      <div>
+        <h1>Intellectual Lineage & Concept Network</h1>
+        <p>Interactive Force-Directed Graph • Driven by network-data.xlsx • D3.js & GitHub Pages</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="source-badge">
+        <strong id="source-label">DATA SOURCE: network-data.xlsx</strong>
+        <span>Edit in Excel / Google Sheets</span>
+      </div>
+      <input type="file" id="local-file-input" accept=".xlsx,.xls,.csv" style="display:none" />
+      <button class="btn" onclick="document.getElementById('local-file-input').click()">Load Local .xlsx</button>
+      <button class="btn" id="reset-zoom-btn">Reset View</button>
+    </div>
+  </header>
+
+  <nav class="tab-bar">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="network">Network View</button>
+      <button class="tab-btn" data-tab="matrix">Matrix View</button>
+      <button class="tab-btn" data-tab="distribution">Timeline Distribution</button>
+      <button class="tab-btn" data-tab="help">Help & Docs</button>
+    </div>
+    <div class="canvas-controls">
+      <label><input type="checkbox" id="toggle-edge-labels" checked /> Show relationship labels</label>
+    </div>
+  </nav>
+
+  <div class="workspace">
+    <div class="main-stage">
+      <div id="status-overlay">
+        <div id="status-text" style="font-size: 15px; color: #334155;">Loading network-data.xlsx...</div>
+        <button class="btn btn-light" id="fallback-upload-btn" style="display:none" onclick="document.getElementById('local-file-input').click()">
+          Open local network-data.xlsx from computer
+        </button>
+      </div>
+
+      <!-- 1. Network View -->
+      <section class="view-panel active" id="view-network">
+        <div id="graph-container">
+          <svg id="graph-svg"></svg>
+          <div class="inspector-card" id="inspector-card">
+            <div class="inspector-header">
+              <div class="inspector-title" id="insp-title"></div>
+              <button class="inspector-close" id="insp-close" title="Close">×</button>
+            </div>
+            <div class="inspector-meta" id="insp-meta"></div>
+            <div class="inspector-desc" id="insp-desc"></div>
+            <div class="inspector-links" id="insp-links"></div>
+          </div>
+        </div>
+        <div class="era-bar">
+          <div class="era-bar-top">
+            <div><strong>Filter by Era:</strong> <span id="era-range-label">500 BCE — 1700 CE</span></div>
+            <div class="era-count" id="visible-stats">0 nodes • 0 connections</div>
+          </div>
+          <input type="range" id="era-slider" min="-400" max="1700" step="10" value="1700" />
+          <div class="era-ticks">
+            <span>Antiquity</span>
+            <span>Hindu Math</span>
+            <span>Abbasid Translation</span>
+            <span>12th c. Latin Revival</span>
+            <span>Renaissance</span>
+            <span>Scientific Revolution</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Matrix View -->
+      <section class="view-panel" id="view-matrix">
+        <div class="scroll-pane" id="matrix-container"></div>
+      </section>
+
+      <!-- 3. Timeline Distribution View -->
+      <section class="view-panel" id="view-distribution">
+        <div class="scroll-pane" id="distribution-container"></div>
+      </section>
+
+      <!-- 4. Help & Docs View -->
+      <section class="view-panel" id="view-help">
+        <div class="scroll-pane">
+          <div class="help-content">
+            <h2>How to Maintain This Network</h2>
+            <p>This visualization reads directly from <code>network-data.xlsx</code> in your GitHub repository using SheetJS and renders it with D3.js.</p>
+            <h3>1. Editing Connections (<code>Edges</code> Tab)</h3>
+            <ul>
+              <li><strong>From / To:</strong> Exact names of the thinker, text, institution, or concept.</li>
+              <li><strong>Relationship:</strong> Short label shown along the arrow (e.g., <em>Teacher of</em>, <em>Translated to Arabic</em>).</li>
+              <li><strong>Category:</strong> Choose <code>Intellectual Lineage</code>, <code>Translation</code>, <code>Transmission</code>, or <code>Critique</code>.</li>
+              <li><strong>Year:</strong> Numeric year for the era slider (use negative integers for BCE, e.g., <code>-367</code>).</li>
+            </ul>
+            <h3>2. Enriching Node Cards (<code>Nodes</code> Tab)</h3>
+            <ul>
+              <li>Optional: add <code>Node_Type</code> (<code>People</code>, <code>Texts</code>, <code>Institutions</code>, <code>Concepts</code>), <code>Era</code>, <code>Dates</code>, and a short <code>Description</code>.</li>
+              <li>Any entity listed in <code>Edges</code> automatically appears on the graph even if omitted from <code>Nodes</code>.</li>
+            </ul>
+            <h3>3. Updating Live on GitHub Pages</h3>
+            <p>Save your updated spreadsheet with the exact filename <code>network-data.xlsx</code>, upload it to your repository to replace the existing file, and commit. Refresh after ~60 seconds.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Sidebar -->
+    <aside>
+      <div class="sidebar-search">
+        <input type="text" id="table-search" placeholder="Search thinkers, texts, relationships..." />
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>From</th>
+              <th>To</th>
+              <th>Relationship</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="edges-tbody"></tbody>
+        </table>
+      </div>
+      <div class="filters-box">
+        <h3>Legend & Filters</h3>
+        <div class="filters-grid">
+          <div class="filter-col" id="node-type-filters">
+            <h4>Node Types</h4>
+          </div>
+          <div class="filter-col" id="rel-type-filters">
+            <h4>Relationship Types</h4>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const EXCEL_FILE = "network-data.xlsx";
+
+    const NODE_COLORS = {
+      People: "#e0a82e",
+      Texts: "#d96b27",
+      Institutions: "#2b6cb0",
+      Concepts: "#2a9d8f"
+    };
+
+    const REL_COLORS = {
+      "Intellectual Lineage": "#475569",
+      "Translation": "#0284c7",
+      "Transmission": "#0d9488",
+      "Critique": "#dc2626"
+    };
+
+    let allEdges = [];
+    let nodeMetadata = new Map();
+    let activeNodeTypes = new Set(Object.keys(NODE_COLORS));
+    let activeRelTypes = new Set(Object.keys(REL_COLORS));
+    let maxYearFilter = 1700;
+    let searchQuery = "";
+    let selectedNodeId = null;
+    let highlightedEdgeIdx = null;
+    let showEdgeLabels = true;
+    let simulation = null;
+    let zoomBehavior = null;
+
+    function clean(val) {
+      return val === undefined || val === null ? "" : String(val).trim();
+    }
+
+    function normalizeRow(raw) {
+      const out = {};
+      for (const k of Object.keys(raw)) {
+        out[k.trim().toLowerCase().replace(/\s+/g, "_")] = raw[k];
+      }
+      return out;
+    }
+
+    function formatYear(y) {
+      if (y < 0) return `${Math.abs(y)} BCE`;
+      return `${y} CE`;
+    }
+
+    function buildFilterControls() {
+      const nodeWrap = document.getElementById("node-type-filters");
+      nodeWrap.innerHTML = "<h4>Node Types</h4>";
+      Object.entries(NODE_COLORS).forEach(([type, color]) => {
+        const label = document.createElement("label");
+        label.className = "filter-item";
+        label.innerHTML = `<input type="checkbox" checked data-node-type="${type}" />
+          <span class="dot" style="background:${color}"></span><span>${type}</span>`;
+        label.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) activeNodeTypes.add(type);
+          else activeNodeTypes.delete(type);
+          renderAll();
+        });
+        nodeWrap.appendChild(label);
+      });
+
+      const relWrap = document.getElementById("rel-type-filters");
+      relWrap.innerHTML = "<h4>Relationship Types</h4>";
+      Object.entries(REL_COLORS).forEach(([cat, color]) => {
+        const label = document.createElement("label");
+        label.className = "filter-item";
+        label.innerHTML = `<input type="checkbox" checked data-rel-type="${cat}" />
+          <span class="swatch" style="background:${color}"></span><span>${cat}</span>`;
+        label.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) activeRelTypes.add(cat);
+          else activeRelTypes.delete(cat);
+          renderAll();
+        });
+        relWrap.appendChild(label);
+      });
+    }
+
+    function parseWorkbook(workbook, sourceName) {
+      document.getElementById("source-label").textContent = `DATA SOURCE: ${sourceName}`;
+
+      const edgesSheetName = workbook.SheetNames.find(n => n.toLowerCase() === "edges") || workbook.SheetNames[0];
+      const nodesSheetName = workbook.SheetNames.find(n => n.toLowerCase() === "nodes");
+
+      const rawEdges = XLSX.utils.sheet_to_json(workbook.Sheets[edgesSheetName], { defval: "" });
+      nodeMetadata = new Map();
+
+      if (nodesSheetName) {
+        const rawNodes = XLSX.utils.sheet_to_json(workbook.Sheets[nodesSheetName], { defval: "" });
+        rawNodes.forEach(r => {
+          const row = normalizeRow(r);
+          const name = clean(row.node || row.name || row.id);
+          if (!name) return;
+          nodeMetadata.set(name, {
+            id: name,
+            type: clean(row.node_type || row.type) || "People",
+            era: clean(row.era) || "Historical",
+            dates: clean(row.dates || row.year),
+            description: clean(row.description || row.notes)
+          });
+        });
+      }
+
+      allEdges = [];
+      rawEdges.forEach((r, idx) => {
+        const row = normalizeRow(r);
+        const from = clean(row.from || row.source);
+        const to = clean(row.to || row.target);
+        if (!from || !to) return;
+
+        const yearNum = parseInt(row.year, 10);
+        const category = clean(row.category) || "Intellectual Lineage";
+
+        allEdges.push({
+          idx,
+          from,
+          to,
+          relationship: clean(row.relationship || row.label) || "Connected to",
+          category: REL_COLORS[category] ? category : "Intellectual Lineage",
+          year: Number.isNaN(yearNum) ? 0 : yearNum,
+          displayDate: clean(row.display_date || row.year_era) || (Number.isNaN(yearNum) ? "" : formatYear(yearNum)),
+          notes: clean(row.notes || row.description)
+        });
+
+        [from, to].forEach(name => {
+          if (!nodeMetadata.has(name)) {
+            nodeMetadata.set(name, {
+              id: name,
+              type: "People",
+              era: "Historical",
+              dates: "",
+              description: ""
+            });
+          }
+        });
+      });
+
+      if (allEdges.length === 0) {
+        throw new Error("No valid rows with 'From' and 'To' columns were found.");
+      }
+
+      const years = allEdges.map(e => e.year);
+      const minY = Math.floor(Math.min(...years) / 50) * 50;
+      const maxY = Math.ceil(Math.max(...years) / 50) * 50;
+      const slider = document.getElementById("era-slider");
+      slider.min = minY;
+      slider.max = maxY;
+      slider.value = maxY;
+      maxYearFilter = maxY;
+
+      document.getElementById("status-overlay").classList.add("hidden");
+      renderAll();
+    }
+
+    function getFilteredData() {
+      const q = searchQuery.toLowerCase();
+      const edges = allEdges.filter(e => {
+        if (e.year > maxYearFilter) return false;
+        if (!activeRelTypes.has(e.category)) return false;
+        const fromType = (nodeMetadata.get(e.from) || {}).type || "People";
+        const toType = (nodeMetadata.get(e.to) || {}).type || "People";
+        if (!activeNodeTypes.has(fromType) || !activeNodeTypes.has(toType)) return false;
+        if (q) {
+          const hay = `${e.from} ${e.to} ${e.relationship} ${e.displayDate} ${e.notes}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const degreeMap = new Map();
+      edges.forEach(e => {
+        degreeMap.set(e.from, (degreeMap.get(e.from) || 0) + 1);
+        degreeMap.set(e.to, (degreeMap.get(e.to) || 0) + 1);
+      });
+
+      const nodes = Array.from(degreeMap.keys()).map(id => {
+        const meta = nodeMetadata.get(id) || { id, type: "People", era: "", dates: "", description: "" };
+        return { ...meta, degree: degreeMap.get(id) || 1 };
+      });
+
+      return { nodes, edges };
+    }
+
+    function renderTable(edges) {
+      const tbody = document.getElementById("edges-tbody");
+      tbody.innerHTML = "";
+      edges.forEach(e => {
+        const tr = document.createElement("tr");
+        if (highlightedEdgeIdx === e.idx) tr.classList.add("highlighted");
+        tr.innerHTML = `
+          <td><strong>${e.from}</strong></td>
+          <td>${e.to}</td>
+          <td><span style="color:${REL_COLORS[e.category]};font-weight:500">${e.relationship}</span></td>
+          <td style="white-space:nowrap;color:#64748b">${e.displayDate}</td>
+        `;
+        tr.addEventListener("click", () => {
+          highlightedEdgeIdx = highlightedEdgeIdx === e.idx ? null : e.idx;
+          selectedNodeId = e.from;
+          showInspector(e.from, edges);
+          renderTable(edges);
+          highlightGraphSelection();
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function showInspector(nodeId, edges) {
+      const card = document.getElementById("inspector-card");
+      const meta = nodeMetadata.get(nodeId);
+      if (!meta) return;
+
+      const connected = edges.filter(e => e.from === nodeId || e.to === nodeId);
+      const centrality = connected.length >= 5 ? "High" : connected.length >= 3 ? "Medium" : "Focused";
+
+      document.getElementById("insp-title").textContent = meta.dates ? `${meta.id} (${meta.dates})` : meta.id;
+      document.getElementById("insp-meta").innerHTML = `
+        <span class="pill" style="background:${NODE_COLORS[meta.type] || '#64748b'}22;color:#0f172a">${meta.type}</span>
+        <span class="pill">${meta.era || "Historical"}</span>
+        <span class="pill">Degree: ${connected.length} • Centrality: ${centrality}</span>
+      `;
+      document.getElementById("insp-desc").textContent = meta.description || "Click connected nodes or filter by era to explore this entity's network position.";
+
+      const linksHtml = connected.map(e => {
+        if (e.from === nodeId) {
+          return `<li>→ <strong>${e.to}</strong> <em>(${e.relationship}, ${e.displayDate})</em></li>`;
+        }
+        return `<li>← <strong>${e.from}</strong> <em>(${e.relationship}, ${e.displayDate})</em></li>`;
+      }).join("");
+
+      document.getElementById("insp-links").innerHTML = `<h4>Connections (${connected.length})</h4><ul>${linksHtml}</ul>`;
+      card.classList.add("visible");
+    }
+
+    let currentNodeSel = null;
+    let currentLinkSel = null;
+    let currentLabelSel = null;
+
+    function highlightGraphSelection() {
+      if (!currentNodeSel || !currentLinkSel) return;
+      if (!selectedNodeId && highlightedEdgeIdx === null) {
+        currentNodeSel.attr("opacity", 1);
+        currentLinkSel.attr("opacity", 0.78).attr("stroke-width", 1.8);
+        if (currentLabelSel) currentLabelSel.attr("opacity", 0.9);
+        return;
+      }
+
+      const neighborSet = new Set();
+      if (selectedNodeId) neighborSet.add(selectedNodeId);
+
+      currentLinkSel.each(d => {
+        const sId = typeof d.source === "object" ? d.source.id : d.source;
+        const tId = typeof d.target === "object" ? d.target.id : d.target;
+        if (highlightedEdgeIdx !== null && d.idx === highlightedEdgeIdx) {
+          neighborSet.add(sId);
+          neighborSet.add(tId);
+        } else if (highlightedEdgeIdx === null && selectedNodeId && (sId === selectedNodeId || tId === selectedNodeId)) {
+          neighborSet.add(sId);
+          neighborSet.add(tId);
+        }
+      });
+
+      currentNodeSel.attr("opacity", d => neighborSet.has(d.id) ? 1 : 0.22);
+      currentLinkSel
+        .attr("opacity", d => {
+          const sId = typeof d.source === "object" ? d.source.id : d.source;
+          const tId = typeof d.target === "object" ? d.target.id : d.target;
+          if (highlightedEdgeIdx !== null) return d.idx === highlightedEdgeIdx ? 1 : 0.12;
+          return (sId === selectedNodeId || tId === selectedNodeId) ? 0.95 : 0.12;
+        })
+        .attr("stroke-width", d => {
+          const sId = typeof d.source === "object" ? d.source.id : d.source;
+          const tId = typeof d.target === "object" ? d.target.id : d.target;
+          if (highlightedEdgeIdx !== null) return d.idx === highlightedEdgeIdx ? 3 : 1.5;
+          return (sId === selectedNodeId || tId === selectedNodeId) ? 2.6 : 1.4;
+        });
+
+      if (currentLabelSel) {
+        currentLabelSel.attr("opacity", d => {
+          const sId = typeof d.source === "object" ? d.source.id : d.source;
+          const tId = typeof d.target === "object" ? d.target.id : d.target;
+          if (highlightedEdgeIdx !== null) return d.idx === highlightedEdgeIdx ? 1 : 0.1;
+          return (sId === selectedNodeId || tId === selectedNodeId) ? 1 : 0.1;
+        });
+      }
+    }
+
+    function renderGraph(nodes, edges) {
+      const container = document.getElementById("graph-container");
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 560;
+
+      const svg = d3.select("#graph-svg");
+      svg.selectAll("*").remove();
+
+      if (simulation) simulation.stop();
+
+      const defs = svg.append("defs");
+      Object.entries(REL_COLORS).forEach(([cat, color]) => {
+        const id = "arrow-" + cat.replace(/\s+/g, "-").toLowerCase();
+        defs.append("marker")
+          .attr("id", id)
+          .attr("viewBox", "0 -5 10 10")
+          .attr("refX", 22)
+          .attr("refY", 0)
+          .attr("markerWidth", 6)
+          .attr("markerHeight", 6)
+          .attr("orient", "auto")
+          .append("path")
+          .attr("d", "M0,-5L10,0L0,5")
+          .attr("fill", color);
+      });
+
+      const g = svg.append("g");
+
+      zoomBehavior = d3.zoom()
+        .scaleExtent([0.35, 3])
+        .on("zoom", (event) => g.attr("transform", event.transform));
+
+      svg.call(zoomBehavior);
+
+      svg.on("click", (event) => {
+        if (event.target.tagName === "svg") {
+          selectedNodeId = null;
+          highlightedEdgeIdx = null;
+          document.getElementById("inspector-card").classList.remove("visible");
+          renderTable(edges);
+          highlightGraphSelection();
+        }
+      });
+
+      const simNodes = nodes.map(n => ({ ...n }));
+      const simLinks = edges.map(e => ({ ...e, source: e.from, target: e.to }));
+
+      simulation = d3.forceSimulation(simNodes)
+        .force("link", d3.forceLink(simLinks).id(d => d.id).distance(135))
+        .force("charge", d3.forceManyBody().strength(-420))
+        .force("center", d3.forceCenter(width / 2, height / 2))
+        .force("collide", d3.forceCollide().radius(d => 26 + d.degree * 2.5));
+
+      currentLinkSel = g.append("g")
+        .selectAll("path")
+        .data(simLinks)
+        .join("path")
+        .attr("fill", "none")
+        .attr("stroke", d => REL_COLORS[d.category] || "#64748b")
+        .attr("stroke-width", 1.8)
+        .attr("opacity", 0.78)
+        .attr("marker-end", d => `url(#arrow-${d.category.replace(/\s+/g, "-").toLowerCase()})`);
+
+      currentLabelSel = g.append("g")
+        .selectAll("text")
+        .data(simLinks)
+        .join("text")
+        .attr("class", "edge-label")
+        .attr("text-anchor", "middle")
+        .style("display", showEdgeLabels ? "block" : "none")
+        .text(d => d.relationship);
+
+      currentNodeSel = g.append("g")
+        .selectAll("g")
+        .data(simNodes)
+        .join("g")
+        .style("cursor", "pointer")
+        .call(d3.drag()
+          .on("start", (event, d) => {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x; d.fy = d.y;
+          })
+          .on("drag", (event, d) => {
+            d.fx = event.x; d.fy = event.y;
+          })
+          .on("end", (event, d) => {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null; d.fy = null;
+          })
+        );
+
+      currentNodeSel.append("circle")
+        .attr("r", d => Math.min(22, 9 + d.degree * 2))
+        .attr("fill", d => NODE_COLORS[d.type] || "#64748b")
+        .attr("stroke", "#ffffff")
+        .attr("stroke-width", 2.2);
+
+      currentNodeSel.append("text")
+        .attr("class", "node-label")
+        .attr("dy", d => Math.min(22, 9 + d.degree * 2) + 14)
+        .attr("text-anchor", "middle")
+        .text(d => d.id);
+
+      currentNodeSel.on("click", (event, d) => {
+        event.stopPropagation();
+        highlightedEdgeIdx = null;
+        selectedNodeId = d.id;
+        showInspector(d.id, edges);
+        renderTable(edges);
+        highlightGraphSelection();
+      });
+
+      simulation.on("tick", () => {
+        currentLinkSel.attr("d", d => {
+          const dx = d.target.x - d.source.x;
+          const dy = d.target.y - d.source.y;
+          const dr = Math.sqrt(dx * dx + dy * dy) * 1.4;
+          return `M${d.source.x},${d.source.y}A${dr},${dr} 0 0,1 ${d.target.x},${d.target.y}`;
+        });
+
+        currentLabelSel
+          .attr("x", d => (d.source.x + d.target.x) / 2)
+          .attr("y", d => (d.source.y + d.target.y) / 2 - 4);
+
+        currentNodeSel.attr("transform", d => `translate(${d.x},${d.y})`);
+      });
+
+      highlightGraphSelection();
+    }
+
+    function renderMatrix(nodes, edges) {
+      const container = document.getElementById("matrix-container");
+      const sorted = [...nodes].sort((a, b) => a.id.localeCompare(b.id));
+      const lookup = new Map();
+      edges.forEach(e => lookup.set(`${e.from}|||${e.to}`, e));
+
+      let html = `<h3 style="margin-bottom:12px;font-size:15px;color:#0f172a">Directed Adjacency Matrix (Row → Column)</h3>`;
+      html += `<table class="matrix-table"><thead><tr><th></th>`;
+      sorted.forEach(n => { html += `<th class="col-head">${n.id}</th>`; });
+      html += `</tr></thead><tbody>`;
+
+      sorted.forEach(rowNode => {
+        html += `<tr><th class="row-head">${rowNode.id}</th>`;
+        sorted.forEach(colNode => {
+          const edge = lookup.get(`${rowNode.id}|||${colNode.id}`);
+          if (edge) {
+            html += `<td class="matrix-cell-active" style="background:${REL_COLORS[edge.category]}" title="${edge.from} → ${edge.to}: ${edge.relationship} (${edge.displayDate})">•</td>`;
+          } else {
+            html += `<td></td>`;
+          }
+        });
+        html += `</tr>`;
+      });
+
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    function renderDistribution(edges) {
+      const container = document.getElementById("distribution-container");
+      const bins = [
+        { label: "Antiquity (< 0 CE)", min: -9999, max: 0 },
+        { label: "Hindu Math (1–749)", min: 1, max: 749 },
+        { label: "Abbasid Era (750–1050)", min: 750, max: 1050 },
+        { label: "12th–13th c. Revival (1051–1350)", min: 1051, max: 1350 },
+        { label: "Renaissance (1351–1500)", min: 1351, max: 1500 },
+        { label: "Scientific Rev. (1501+)", min: 1501, max: 9999 }
+      ];
+
+      const counts = bins.map(b => ({
+        ...b,
+        count: edges.filter(e => e.year >= b.min && e.year <= b.max).length
+      }));
+      const maxCount = Math.max(1, ...counts.map(c => c.count));
+
+      let html = `<h3 style="margin-bottom:14px;font-size:15px;color:#0f172a">Chronological Distribution of Filtered Connections</h3>`;
+      html += `<div style="display:flex;flex-direction:column;gap:12px;max-width:680px">`;
+      counts.forEach(c => {
+        const pct = Math.round((c.count / maxCount) * 100);
+        html += `
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+              <strong>${c.label}</strong>
+              <span style="color:#64748b">${c.count} connection${c.count === 1 ? "" : "s"}</span>
+            </div>
+            <div style="background:#e2e8f0;height:14px;border-radius:7px;overflow:hidden">
+              <div style="width:${pct}%;height:100%;background:#1e293b;border-radius:7px;transition:width 0.25s"></div>
+            </div>
+          </div>`;
+      });
+      html += `</div>`;
+      container.innerHTML = html;
+    }
+
+    function renderAll() {
+      const { nodes, edges } = getFilteredData();
+      const sliderMin = parseInt(document.getElementById("era-slider").min, 10);
+      document.getElementById("era-range-label").textContent = `${formatYear(sliderMin)} — ${formatYear(maxYearFilter)}`;
+      document.getElementById("visible-stats").textContent = `${nodes.length} nodes • ${edges.length} connections`;
+
+      renderTable(edges);
+      renderGraph(nodes, edges);
+      renderMatrix(nodes, edges);
+      renderDistribution(edges);
+    }
+
+    // Event Listeners
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`view-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    document.getElementById("era-slider").addEventListener("input", (e) => {
+      maxYearFilter = parseInt(e.target.value, 10);
+      renderAll();
+    });
+
+    document.getElementById("table-search").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderAll();
+    });
+
+    document.getElementById("toggle-edge-labels").addEventListener("change", (e) => {
+      showEdgeLabels = e.target.checked;
+      if (currentLabelSel) currentLabelSel.style("display", showEdgeLabels ? "block" : "none");
+    });
+
+    document.getElementById("insp-close").addEventListener("click", () => {
+      selectedNodeId = null;
+      highlightedEdgeIdx = null;
+      document.getElementById("inspector-card").classList.remove("visible");
+      highlightGraphSelection();
+    });
+
+    document.getElementById("reset-zoom-btn").addEventListener("click", () => {
+      const svg = d3.select("#graph-svg");
+      if (zoomBehavior) svg.transition().duration(350).call(zoomBehavior.transform, d3.zoomIdentity);
+    });
+
+    document.getElementById("local-file-input").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: "array" });
+          parseWorkbook(wb, file.name);
+        } catch (err) {
+          alert("Could not parse file: " + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    async function init() {
+      buildFilterControls();
+      try {
+        const res = await fetch(encodeURI(EXCEL_FILE), { cache: "no-cache" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+        parseWorkbook(wb, EXCEL_FILE);
+      } catch (err) {
+        document.getElementById("status-text").innerHTML =
+          `Could not auto-load <code>${EXCEL_FILE}</code>.<br/>If previewing locally on your computer, click below to select the file—on GitHub Pages it loads automatically.`;
+        document.getElementById("fallback-upload-btn").style.display = "inline-block";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
