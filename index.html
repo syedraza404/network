@@ -1194,6 +1194,8 @@
           count: edges.filter(e => e.year >= b.min && e.year <= b.max).length
         }))
         .filter(c => c.count > 0);
+      
+      const maxCount = Math.max(1, ...counts.map(c => c.count));
 
       let html = `<h3 style="margin-bottom:14px;font-size:15px;color:#0f172a">Chronological Distribution of Filtered Connections</h3>`;
       html += `<div style="display:flex;flex-direction:column;gap:12px;max-width:680px">`;
