@@ -635,18 +635,11 @@
         </div>
         <div class="era-bar">
           <div class="era-bar-top">
-            <div><strong>Filter by Era:</strong> <span id="era-range-label">500 BCE — 1700 CE</span></div>
+            <div><strong>Filter by Era:</strong> <span id="era-range-label">500 BCE — 1750 CE</span></div>
             <div class="era-count" id="visible-stats">0 nodes • 0 connections</div>
           </div>
-          <input type="range" id="era-slider" min="-400" max="1700" step="10" value="1700" />
-          <div class="era-ticks">
-            <span>Antiquity</span>
-            <span>Hindu Math</span>
-            <span>Abbasid Translation</span>
-            <span>12th c. Latin Revival</span>
-            <span>Renaissance</span>
-            <span>Scientific Revolution</span>
-          </div>
+          <input type="range" id="era-slider" min="-400" max="1750" step="10" value="1750" />
+          <div class="era-ticks" id="era-ticks"></div>
         </div>
       </section>
 
@@ -866,6 +859,24 @@
       slider.max = maxY;
       slider.value = maxY;
       maxYearFilter = maxY;
+
+      const tickDefs = [
+        { label: "Antiquity", min: -9999 },
+        { label: "Hindu Math", min: 1 },
+        { label: "Abbasid", min: 750 },
+        { label: "12th c. Latin", min: 1051 },
+        { label: "Renaissance", min: 1351 },
+        { label: "Sci. Rev.", min: 1501 },
+        { label: "Enlightenment", min: 1689 },
+        { label: "19th c.", min: 1801 },
+        { label: "20th c.", min: 1901 },
+        { label: "Postmodern / STS", min: 1961 },
+        { label: "Contemporary", min: 2000 }
+      ];
+      document.getElementById("era-ticks").innerHTML = tickDefs
+        .filter(t => t.min <= maxY)
+        .map(t => `<span>${t.label}</span>`)
+        .join("");
 
       document.getElementById("status-overlay").classList.add("hidden");
       renderAll();
@@ -1169,14 +1180,20 @@
         { label: "Abbasid Era (750–1050)", min: 750, max: 1050 },
         { label: "12th–13th c. Revival (1051–1350)", min: 1051, max: 1350 },
         { label: "Renaissance (1351–1500)", min: 1351, max: 1500 },
-        { label: "Scientific Rev. (1501+)", min: 1501, max: 9999 }
+        { label: "Scientific Revolution (1501–1688)", min: 1501, max: 1688 },
+        { label: "Enlightenment (1689–1800)", min: 1689, max: 1800 },
+        { label: "19th c. Modernity (1801–1900)", min: 1801, max: 1900 },
+        { label: "Early–Mid 20th c. (1901–1960)", min: 1901, max: 1960 },
+        { label: "Postmodern & STS Turn (1961–1999)", min: 1961, max: 1999 },
+        { label: "Contemporary Era (2000+)", min: 2000, max: 9999 }
       ];
 
-      const counts = bins.map(b => ({
-        ...b,
-        count: edges.filter(e => e.year >= b.min && e.year <= b.max).length
-      }));
-      const maxCount = Math.max(1, ...counts.map(c => c.count));
+      const counts = bins
+        .map(b => ({
+          ...b,
+          count: edges.filter(e => e.year >= b.min && e.year <= b.max).length
+        }))
+        .filter(c => c.count > 0);
 
       let html = `<h3 style="margin-bottom:14px;font-size:15px;color:#0f172a">Chronological Distribution of Filtered Connections</h3>`;
       html += `<div style="display:flex;flex-direction:column;gap:12px;max-width:680px">`;
